@@ -6,7 +6,7 @@
     <title>Kış Gecesi — Noel Odası</title>
     <meta
       name="description"
-      content="Parıldayan noel ağacı, sürpriz hediye kutuları ve huzurlu kış müziği eşliğinde romantik yılbaşı odası."
+      content="Parıldayan noel ağacı, sürpriz hediye kutuları ve müzik eşliğinde romantik yılbaşı odası."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -356,7 +356,6 @@
         }
       }
 
-      /* Keyframe Animations */
       @keyframes twinkle {
         0%, 100% { opacity: 0.35; transform: scale(0.82); }
         50% { opacity: 1; transform: scale(1.18); }
@@ -467,6 +466,14 @@
     </style>
   </head>
   <body>
+    <audio id="bg-audio" loop preload="auto">
+      <source
+        src="./whatsaheart%20-%20sky%20(falling%20for%20you)%20(LYRIC%20VIDEO)(_85ubAv-IxFs_).m4a"
+        type="audio/mp4"
+      />
+      <source src="./sarki.m4a" type="audio/mp4" />
+    </audio>
+
     <div class="app-root" id="app-root">
       <header class="top-header" id="top-header">
         <div class="brand-box">
@@ -479,7 +486,7 @@
             type="button"
             class="music-btn"
             id="music-toggle-btn"
-            aria-label="Huzurlu kış müziğini başlat"
+            aria-label="Müziği başlat"
           >
             <span id="music-btn-icon">&#9654;</span>
             <span id="music-btn-text">Müziği Başlat</span>
@@ -487,7 +494,7 @@
 
           <div class="music-label">
             <span>&#9835;</span>
-            <span>Kış Melodisi</span>
+            <span>whatsaheart - sky</span>
           </div>
 
           <div class="volume-group">
@@ -936,7 +943,7 @@
           return node;
         }
 
-        // 1. SVG Detaylarını Oluştur (Süsler, Işıklar, Ahşap Paneller, Kar Taneleri)
+        // 1. SVG Detayları
         const wainscotLayer = document.getElementById('wainscot-layer');
         for (let i = 0; i < 14; i++) {
           wainscotLayer.appendChild(
@@ -1098,299 +1105,77 @@
           },
         };
 
-        // 3. Soft, Huzurlu Kış Müziği Motoru (Web Audio API)
-        const SEQUENCE = [
-          { bass: 87.31, pad: [174.61, 261.63, 329.63], piano: [174.61, 261.63], celesta: [523.25] },
-          { piano: [329.63] },
-          { piano: [392.0], celesta: [659.25] },
-          { piano: [440.0] },
-          { piano: [349.23, 523.25], celesta: [783.99] },
-          { piano: [440.0] },
-          { piano: [392.0] },
-          { piano: [329.63], celesta: [698.46] },
-          { bass: 73.42, pad: [146.83, 220.0, 329.63], piano: [146.83, 220.0], celesta: [587.33] },
-          { piano: [261.63] },
-          { piano: [329.63] },
-          { piano: [349.23], celesta: [659.25] },
-          { piano: [293.66, 440.0] },
-          { piano: [392.0], celesta: [523.25] },
-          { piano: [349.23] },
-          { piano: [329.63] },
-          { bass: 116.54, pad: [116.54, 233.08, 293.66], piano: [116.54, 233.08], celesta: [587.33] },
-          { piano: [293.66] },
-          { piano: [349.23] },
-          { piano: [440.0], celesta: [698.46] },
-          { bass: 98.0, pad: [196.0, 233.08, 293.66], piano: [196.0, 293.66] },
-          { piano: [349.23], celesta: [587.33] },
-          { piano: [392.0] },
-          { piano: [349.23] },
-          { bass: 130.81, pad: [130.81, 196.0, 293.66], piano: [130.81, 261.63], celesta: [659.25] },
-          { piano: [293.66] },
-          { piano: [329.63], celesta: [587.33] },
-          { piano: [392.0] },
-          { piano: [261.63, 329.63], celesta: [523.25] },
-          { piano: [293.66] },
-          { piano: [261.63] },
-          {},
-        ];
+        // 3. Arka Plan Şarkısı + Hediye Kutusu Zil Sesi
+        const bgAudio = document.getElementById('bg-audio');
+        let chimeCtx = null;
 
         const music = {
-          ctx: null,
-          masterGain: null,
-          dryBus: null,
-          wetBus: null,
-          ambientNoiseSource: null,
-          ambientNoiseGain: null,
           isPlaying: false,
           userPaused: false,
           volume: 0.55,
-          stepIndex: 0,
-          timerId: null,
-
-          ensureContext() {
-            if (this.ctx) return this.ctx;
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            const ctx = new AudioCtx();
-            this.ctx = ctx;
-
-            const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -16;
-            comp.knee.value = 18;
-            comp.ratio.value = 3;
-
-            const warmth = ctx.createBiquadFilter();
-            warmth.type = 'lowpass';
-            warmth.frequency.value = 4600;
-
-            const masterGain = ctx.createGain();
-            masterGain.gain.value = this.volume;
-
-            const dryBus = ctx.createGain();
-            dryBus.gain.value = 0.72;
-
-            const wetBus = ctx.createGain();
-            wetBus.gain.value = 0.48;
-
-            const convolver = ctx.createConvolver();
-            const len = Math.floor(ctx.sampleRate * 3.0);
-            const imp = ctx.createBuffer(2, len, ctx.sampleRate);
-            for (let ch = 0; ch < 2; ch++) {
-              const data = imp.getChannelData(ch);
-              for (let i = 0; i < len; i++) {
-                const env = Math.pow(1 - i / len, 2.4);
-                const bloom = Math.min(1, i / (ctx.sampleRate * 0.035));
-                data[i] = (Math.random() * 2 - 1) * env * bloom * 0.5;
-              }
-            }
-            convolver.buffer = imp;
-
-            dryBus.connect(warmth);
-            wetBus.connect(convolver);
-            convolver.connect(warmth);
-            warmth.connect(comp);
-            comp.connect(masterGain);
-            masterGain.connect(ctx.destination);
-
-            this.masterGain = masterGain;
-            this.dryBus = dryBus;
-            this.wetBus = wetBus;
-            return ctx;
-          },
-
-          startRoomBed(ctx) {
-            if (this.ambientNoiseSource || !this.dryBus) return;
-            const bufSize = ctx.sampleRate * 4;
-            const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-            const out = buf.getChannelData(0);
-            let lastOut = 0;
-            for (let i = 0; i < bufSize; i++) {
-              const white = Math.random() * 2 - 1;
-              lastOut = (lastOut + 0.02 * white) / 1.02;
-              out[i] = lastOut * 2.2;
-            }
-            const src = ctx.createBufferSource();
-            src.buffer = buf;
-            src.loop = true;
-            const lp = ctx.createBiquadFilter();
-            lp.type = 'lowpass';
-            lp.frequency.value = 320;
-            const gain = ctx.createGain();
-            gain.gain.value = 0.035;
-            src.connect(lp);
-            lp.connect(gain);
-            gain.connect(this.dryBus);
-            src.start();
-            this.ambientNoiseSource = src;
-            this.ambientNoiseGain = gain;
-          },
-
-          playPiano(freq, time, duration = 2.6, vel = 0.14) {
-            const ctx = this.ctx;
-            if (!ctx) return;
-            const osc1 = ctx.createOscillator();
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(freq, time);
-            const osc2 = ctx.createOscillator();
-            osc2.type = 'triangle';
-            osc2.frequency.setValueAtTime(freq * 2, time);
-            const osc2Gain = ctx.createGain();
-            osc2Gain.gain.setValueAtTime(0.14, time);
-            osc2Gain.gain.exponentialRampToValueAtTime(0.01, time + 0.8);
-
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(1750, time);
-            filter.frequency.exponentialRampToValueAtTime(480, time + duration * 0.7);
-
-            const env = ctx.createGain();
-            env.gain.setValueAtTime(0.0001, time);
-            env.gain.linearRampToValueAtTime(vel, time + 0.028);
-            env.gain.exponentialRampToValueAtTime(vel * 0.32, time + 0.65);
-            env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-            osc1.connect(filter);
-            osc2.connect(osc2Gain);
-            osc2Gain.connect(filter);
-            filter.connect(env);
-            env.connect(this.dryBus);
-            env.connect(this.wetBus);
-            osc1.start(time);
-            osc2.start(time);
-            osc1.stop(time + duration + 0.05);
-            osc2.stop(time + duration + 0.05);
-          },
-
-          playCelesta(freq, time, duration = 2.2, vel = 0.075) {
-            const ctx = this.ctx;
-            if (!ctx) return;
-            const osc = ctx.createOscillator();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, time);
-            const shim = ctx.createOscillator();
-            shim.type = 'sine';
-            shim.frequency.setValueAtTime(freq * 3, time);
-            const shimGain = ctx.createGain();
-            shimGain.gain.setValueAtTime(0.08, time);
-            shimGain.gain.exponentialRampToValueAtTime(0.001, time + 0.35);
-
-            const env = ctx.createGain();
-            env.gain.setValueAtTime(0.0001, time);
-            env.gain.linearRampToValueAtTime(vel, time + 0.015);
-            env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-            osc.connect(env);
-            shim.connect(shimGain);
-            shimGain.connect(env);
-
-            const dryS = ctx.createGain();
-            dryS.gain.value = 0.45;
-            const wetS = ctx.createGain();
-            wetS.gain.value = 0.95;
-            env.connect(dryS);
-            env.connect(wetS);
-            dryS.connect(this.dryBus);
-            wetS.connect(this.wetBus);
-
-            osc.start(time);
-            shim.start(time);
-            osc.stop(time + duration + 0.05);
-            shim.stop(time + duration + 0.05);
-          },
-
-          playPad(freqs, time, duration = 3.2, vel = 0.032) {
-            const ctx = this.ctx;
-            if (!ctx) return;
-            freqs.forEach((f, idx) => {
-              const osc = ctx.createOscillator();
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(f, time);
-              osc.detune.setValueAtTime(idx % 2 === 0 ? -4 : 4, time);
-              const env = ctx.createGain();
-              env.gain.setValueAtTime(0.0001, time);
-              env.gain.linearRampToValueAtTime(vel, time + 0.95);
-              env.gain.setValueAtTime(vel * 0.85, time + duration * 0.65);
-              env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-              osc.connect(env);
-              env.connect(this.wetBus);
-              env.connect(this.dryBus);
-              osc.start(time);
-              osc.stop(time + duration + 0.1);
-            });
-          },
-
-          scheduleStep() {
-            if (!this.isPlaying || !this.ctx) return;
-            const step = SEQUENCE[this.stepIndex % SEQUENCE.length];
-            const now = this.ctx.currentTime + 0.05;
-            if (step.bass) this.playPiano(step.bass, now, 3.2, 0.13);
-            if (step.pad) this.playPad(step.pad, now, 3.4, 0.032);
-            if (step.piano) step.piano.forEach((f, i) => this.playPiano(f, now + i * 0.04, 2.3, 0.11));
-            if (step.celesta) step.celesta.forEach((f, i) => this.playCelesta(f, now + i * 0.06, 2.4, 0.062));
-            this.stepIndex = (this.stepIndex + 1) % SEQUENCE.length;
-          },
 
           async start() {
-            const ctx = this.ensureContext();
-            if (!ctx) return;
-            if (ctx.state === 'suspended') {
-              try {
-                await ctx.resume();
-              } catch {
-                return;
-              }
+            bgAudio.volume = this.volume;
+            bgAudio.muted = this.volume === 0;
+            try {
+              await bgAudio.play();
+              this.isPlaying = true;
+              updateMusicUI();
+            } catch {
+              // Tarayıcı otomatik oynatmayı engellerse ilk tıklamada başlar
             }
-            if (this.isPlaying) return;
-            this.startRoomBed(ctx);
-            if (this.ambientNoiseGain) this.ambientNoiseGain.gain.setTargetAtTime(0.035, ctx.currentTime, 0.4);
-            if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.25);
-            this.isPlaying = true;
-            this.scheduleStep();
-            this.timerId = window.setInterval(() => this.scheduleStep(), 680);
-            updateMusicUI();
           },
 
           pause() {
-            if (!this.isPlaying) return;
+            bgAudio.pause();
             this.isPlaying = false;
-            if (this.timerId !== null) {
-              clearInterval(this.timerId);
-              this.timerId = null;
-            }
-            if (this.ctx && this.ambientNoiseGain) {
-              this.ambientNoiseGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
-            }
-            if (this.ctx && this.masterGain) {
-              this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
-            }
             updateMusicUI();
           },
 
           setVolume(val) {
             this.volume = Math.max(0, Math.min(1, val));
-            if (this.ctx && this.masterGain && this.isPlaying) {
-              this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.08);
-            }
+            bgAudio.volume = this.volume;
+            bgAudio.muted = this.volume === 0;
             updateMusicUI();
           },
 
           async playChime(notes) {
-            const ctx = this.ensureContext();
-            if (!ctx) return;
-            if (ctx.state === 'suspended') {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!chimeCtx) chimeCtx = new AudioCtx();
+            if (chimeCtx.state === 'suspended') {
               try {
-                await ctx.resume();
+                await chimeCtx.resume();
               } catch {
                 return;
               }
             }
-            if (this.masterGain) {
-              this.masterGain.gain.setTargetAtTime(Math.max(0.25, this.volume), ctx.currentTime, 0.05);
-            }
-            const now = ctx.currentTime + 0.02;
-            notes.forEach((f, i) => this.playCelesta(f, now + i * 0.085, 1.9, 0.09));
+            const now = chimeCtx.currentTime + 0.02;
+            notes.forEach((freq, i) => {
+              const t = now + i * 0.085;
+              const osc = chimeCtx.createOscillator();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, t);
+              const env = chimeCtx.createGain();
+              env.gain.setValueAtTime(0.0001, t);
+              env.gain.linearRampToValueAtTime(0.08, t + 0.015);
+              env.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+              osc.connect(env);
+              env.connect(chimeCtx.destination);
+              osc.start(t);
+              osc.stop(t + 1.45);
+            });
           },
         };
+
+        bgAudio.addEventListener('play', () => {
+          music.isPlaying = true;
+          updateMusicUI();
+        });
+        bgAudio.addEventListener('pause', () => {
+          music.isPlaying = false;
+          updateMusicUI();
+        });
 
         // 4. Kar Tozları ve Hediye Parıltı Efektleri
         const canvas = document.getElementById('snow-canvas');
@@ -1523,7 +1308,7 @@
         function updateMusicUI() {
           btnIcon.innerHTML = music.isPlaying ? '&#10074;&#10074;' : '&#9654;';
           btnText.textContent = music.isPlaying ? 'Müziği Duraklat' : 'Müziği Başlat';
-          toggleBtn.setAttribute('aria-label', music.isPlaying ? 'Müziği duraklat' : 'Huzurlu kış müziğini başlat');
+          toggleBtn.setAttribute('aria-label', music.isPlaying ? 'Müziği duraklat' : 'Müziği başlat');
           muteBtn.innerHTML = music.volume === 0 ? '&#128263;' : '&#128266;';
           volumeSlider.value = String(music.volume);
         }
@@ -1667,7 +1452,6 @@
           else if (e.key.toLowerCase() === 'm') toggleBtn.click();
         });
 
-        // Tarayıcı izin verirse açılışta, engellerse ilk tıklamada müziği başlat
         music.start();
         const startOnGesture = () => {
           if (!music.userPaused && !music.isPlaying) music.start();
@@ -1679,4 +1463,4 @@
       })();
     </script>
   </body>
-                </html>
+</html>
